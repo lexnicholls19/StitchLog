@@ -61,6 +61,7 @@ An **offline-first** Android app built with Kotlin and Jetpack Compose to organi
 git clone [https://github.com/lexnicholls19/StitchLog.git](https://github.com/lexnicholls19/StitchLog.git)
 cd StitchLog
 ./gradlew assembleDebug
+```
 
 ---
 
