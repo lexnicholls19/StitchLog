@@ -65,6 +65,12 @@ cd StitchLog
 
 ---
 
+## 📄 License
+
+Distributed under the MIT License. See `LICENSE` for more information.
+
+---
+
 ## ❤️ Credits
 
-StitchLog is a project developed with love by [Lex Nicholls](https://github.com/lexnicholls).
+StitchLog is a project focused on creativity and handmade craft, developed with love by [Lex Nicholls](https://github.com/lexnicholls19).
