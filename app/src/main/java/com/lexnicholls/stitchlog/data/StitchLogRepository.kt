@@ -6,6 +6,7 @@ import com.lexnicholls.stitchlog.data.local.entities.PatternPartEntity
 import com.lexnicholls.stitchlog.data.local.entities.PatternRoundEntity
 import com.lexnicholls.stitchlog.data.local.relations.PartWithRounds
 import com.lexnicholls.stitchlog.data.local.relations.PatternWithParts
+import com.lexnicholls.stitchlog.util.RoundTextParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
@@ -25,6 +26,64 @@ class StitchLogRepository(private val dao: StitchLogDao) {
     suspend fun updatePartProgress(partId: Long, roundIndex: Int, subRound: Int) {
         withContext(Dispatchers.IO) {
             dao.updatePartProgress(partId, roundIndex, subRound)
+        }
+    }
+
+    suspend fun updatePattern(pattern: PatternEntity) {
+        withContext(Dispatchers.IO) {
+            dao.updatePattern(pattern)
+        }
+    }
+
+    suspend fun deletePattern(patternId: Long) {
+        withContext(Dispatchers.IO) {
+            dao.deletePattern(patternId)
+        }
+    }
+
+    suspend fun deletePart(partId: Long) {
+        withContext(Dispatchers.IO) {
+            dao.deletePart(partId)
+        }
+    }
+
+    suspend fun createPartForPattern(
+        patternId: Long,
+        orderIndex: Int,
+        title: String,
+        baseNote: String?,
+        footerNote: String?,
+        rawRoundsText: String
+    ) {
+        withContext(Dispatchers.IO) {
+            val partId = dao.insertPart(
+                PatternPartEntity(
+                    patternId = patternId,
+                    orderIndex = orderIndex,
+                    title = title,
+                    baseNote = baseNote?.takeIf { it.isNotBlank() },
+                    footerNote = footerNote?.takeIf { it.isNotBlank() }
+                )
+            )
+            val parsedRounds = RoundTextParser.parseRounds(rawRoundsText, partId)
+            if (parsedRounds.isNotEmpty()) {
+                dao.insertRounds(parsedRounds)
+            }
+        }
+    }
+
+    suspend fun savePartWithRounds(part: PatternPartEntity, rawRoundsText: String) {
+        withContext(Dispatchers.IO) {
+            val parsedRounds = RoundTextParser.parseRounds(rawRoundsText, part.id)
+            val validIndex = part.currentRoundIndex.coerceIn(0, (parsedRounds.size - 1).coerceAtLeast(0))
+            val currentRoundRepeat = parsedRounds.getOrNull(validIndex)?.repeatCount ?: 1
+            val validSubRound = part.currentSubRound.coerceIn(1, currentRoundRepeat)
+
+            val updatedPart = part.copy(
+                currentRoundIndex = validIndex,
+                currentSubRound = validSubRound
+            )
+            dao.replacePartWithRounds(updatedPart, parsedRounds)
         }
     }
 

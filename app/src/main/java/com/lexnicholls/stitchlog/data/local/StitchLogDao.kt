@@ -48,4 +48,24 @@ interface StitchLogDao {
 
     @Update
     suspend fun updatePart(part: PatternPartEntity): Int
+
+    @Update
+    suspend fun updatePattern(pattern: PatternEntity): Int
+
+    @Query("DELETE FROM patterns WHERE id = :patternId")
+    suspend fun deletePattern(patternId: Long): Int
+
+    @Query("DELETE FROM pattern_parts WHERE id = :partId")
+    suspend fun deletePart(partId: Long): Int
+
+    @Query("DELETE FROM pattern_rounds WHERE partId = :partId")
+    suspend fun deleteRoundsForPart(partId: Long): Int
+
+    @Transaction
+    suspend fun replacePartWithRounds(part: PatternPartEntity, newRounds: List<PatternRoundEntity>): Int {
+        deleteRoundsForPart(part.id)
+        updatePart(part)
+        insertRounds(newRounds.map { it.copy(partId = part.id) })
+        return newRounds.size
+    }
 }

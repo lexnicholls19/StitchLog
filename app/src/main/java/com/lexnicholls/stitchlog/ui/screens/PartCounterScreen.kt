@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Badge
@@ -30,6 +31,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -42,6 +44,9 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -50,10 +55,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.lexnicholls.stitchlog.data.local.entities.PatternPartEntity
 import com.lexnicholls.stitchlog.data.local.entities.PatternRoundEntity
 import com.lexnicholls.stitchlog.data.local.relations.PartWithRounds
-
-import androidx.compose.material3.CircularProgressIndicator
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -62,8 +66,11 @@ fun PartCounterScreen(
     onBackClick: () -> Unit,
     onIncrementRound: () -> Unit,
     onDecrementRound: () -> Unit,
-    onSelectRound: (roundIndex: Int) -> Unit
+    onSelectRound: (roundIndex: Int) -> Unit,
+    onSavePartWithRounds: (PatternPartEntity, String) -> Unit
 ) {
+    var showEditPartDialog by remember { mutableStateOf(false) }
+
     if (partWithRounds == null) {
         Scaffold(
             topBar = {
@@ -109,6 +116,11 @@ fun PartCounterScreen(
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { showEditPartDialog = true }) {
+                        Icon(Icons.Default.Edit, contentDescription = "Editar parte")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -200,6 +212,24 @@ fun PartCounterScreen(
                 Spacer(modifier = Modifier.height(16.dp))
             }
         }
+    }
+
+    if (showEditPartDialog) {
+        PartEditorDialog(
+            initialPart = part,
+            initialRounds = rounds,
+            defaultOrderIndex = part.orderIndex,
+            onDismiss = { showEditPartDialog = false },
+            onSave = { title, baseNote, footerNote, rawRoundsText ->
+                val updatedPart = part.copy(
+                    title = title,
+                    baseNote = baseNote,
+                    footerNote = footerNote
+                )
+                onSavePartWithRounds(updatedPart, rawRoundsText)
+                showEditPartDialog = false
+            }
+        )
     }
 }
 

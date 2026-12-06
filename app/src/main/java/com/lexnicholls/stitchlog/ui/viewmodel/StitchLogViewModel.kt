@@ -5,6 +5,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.lexnicholls.stitchlog.data.StitchLogRepository
 import com.lexnicholls.stitchlog.data.local.StitchLogDatabase
+import com.lexnicholls.stitchlog.data.local.entities.PatternEntity
+import com.lexnicholls.stitchlog.data.local.entities.PatternPartEntity
 import com.lexnicholls.stitchlog.data.local.relations.PartWithRounds
 import com.lexnicholls.stitchlog.data.local.relations.PatternWithParts
 import kotlinx.coroutines.flow.SharingStarted
@@ -60,6 +62,50 @@ class StitchLogViewModel(application: Application) : AndroidViewModel(applicatio
     fun createPattern(name: String, youtubeUrl: String?) {
         viewModelScope.launch {
             repository.createPattern(name, youtubeUrl)
+        }
+    }
+
+    fun updatePattern(pattern: PatternEntity) {
+        viewModelScope.launch {
+            repository.updatePattern(pattern)
+        }
+    }
+
+    fun deletePattern(patternId: Long) {
+        viewModelScope.launch {
+            repository.deletePattern(patternId)
+        }
+    }
+
+    fun deletePart(partId: Long) {
+        viewModelScope.launch {
+            repository.deletePart(partId)
+        }
+    }
+
+    fun createPartForPattern(
+        patternId: Long,
+        orderIndex: Int,
+        title: String,
+        baseNote: String?,
+        footerNote: String?,
+        rawRoundsText: String
+    ) {
+        viewModelScope.launch {
+            repository.createPartForPattern(
+                patternId = patternId,
+                orderIndex = orderIndex,
+                title = title,
+                baseNote = baseNote,
+                footerNote = footerNote,
+                rawRoundsText = rawRoundsText
+            )
+        }
+    }
+
+    fun savePartWithRounds(part: PatternPartEntity, rawRoundsText: String) {
+        viewModelScope.launch {
+            repository.savePartWithRounds(part, rawRoundsText)
         }
     }
 

@@ -156,7 +156,7 @@ fun PatternCard(
 ) {
     val pattern = patternWithParts.pattern
     val partsCount = patternWithParts.parts.size
-    val photoUri = pattern.referencePhotoUri ?: pattern.myResultPhotoUri
+    val photoUri = pattern.myResultPhotoUri ?: pattern.referencePhotoUri
 
     Card(
         modifier = Modifier
