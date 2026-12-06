@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddAPhoto
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
@@ -37,6 +38,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -78,7 +81,7 @@ fun PatternDetailScreen(
     onPartClick: (Long) -> Unit,
     onEditPattern: (PatternEntity) -> Unit,
     onDeletePattern: (Long) -> Unit,
-    onAddPartClick: () -> Unit,
+    onAddPartClick: (isExtra: Boolean) -> Unit,
     onEditPartClick: (PatternPartEntity) -> Unit,
     onDeletePartClick: (Long) -> Unit
 ) {
@@ -160,7 +163,9 @@ fun PatternDetailScreen(
     }
 
     val pattern = patternWithParts.pattern
-    val parts = patternWithParts.parts.sortedBy { it.orderIndex }
+    val allParts = patternWithParts.parts.sortedBy { it.orderIndex }
+    val baseParts = allParts.filter { !it.isExtra }
+    val extraParts = allParts.filter { it.isExtra }
 
     Scaffold(
         topBar = {
@@ -250,7 +255,7 @@ fun PatternDetailScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer
                     )
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
@@ -269,27 +274,52 @@ fun PatternDetailScreen(
                             Spacer(modifier = Modifier.height(12.dp))
                         }
 
-                        // External Links: YouTube & PDF Controls
+                        // External Links: YouTube / Instagram & PDF Controls
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (!pattern.youtubeUrl.isNullOrBlank()) {
-                                Button(
+                                val urlLower = pattern.youtubeUrl.lowercase()
+                                val (buttonText, containerColor, contentColor) = when {
+                                    urlLower.contains("instagram.com") || urlLower.contains("instagr.am") -> Triple(
+                                        "Ver tutorial en Instagram",
+                                        MaterialTheme.colorScheme.tertiaryContainer,
+                                        MaterialTheme.colorScheme.onTertiaryContainer
+                                    )
+                                    urlLower.contains("youtube.com") || urlLower.contains("youtu.be") -> Triple(
+                                        "Ver tutorial en YouTube",
+                                        MaterialTheme.colorScheme.errorContainer,
+                                        MaterialTheme.colorScheme.onErrorContainer
+                                    )
+                                    else -> Triple(
+                                        "Abrir enlace de referencia",
+                                        MaterialTheme.colorScheme.primaryContainer,
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                }
+
+                                FilledTonalButton(
                                     onClick = {
                                         try {
-                                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(pattern.youtubeUrl))
+                                            val trimmed = pattern.youtubeUrl.trim()
+                                            val formattedUrl = if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")) {
+                                                "https://$trimmed"
+                                            } else {
+                                                trimmed
+                                            }
+                                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(formattedUrl))
                                             context.startActivity(intent)
                                         } catch (_: Exception) {
                                             Toast.makeText(context, "No se pudo abrir el enlace", Toast.LENGTH_SHORT).show()
                                         }
                                     },
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                                        contentColor = MaterialTheme.colorScheme.onErrorContainer
+                                    colors = ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = containerColor,
+                                        contentColor = contentColor
                                     ),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Icon(Icons.Default.PlayArrow, contentDescription = null)
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Ver tutorial en YouTube", style = MaterialTheme.typography.labelMedium)
+                                    Text(buttonText, style = MaterialTheme.typography.labelMedium)
                                 }
                             }
 
@@ -311,7 +341,7 @@ fun PatternDetailScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Button(
+                                    FilledTonalButton(
                                         onClick = {
                                             try {
                                                 val pdfUri = Uri.parse(pattern.pdfUri)
@@ -367,7 +397,7 @@ fun PatternDetailScreen(
                 }
             }
 
-            // Parts Section Header + Add Part Button
+            // Base Parts Section Header + Add Part Button
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -381,7 +411,7 @@ fun PatternDetailScreen(
                     )
 
                     FilledTonalButton(
-                        onClick = onAddPartClick,
+                        onClick = { onAddPartClick(false) },
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Icon(
@@ -395,14 +425,78 @@ fun PatternDetailScreen(
                 }
             }
 
-            // Parts List (Knotly style)
-            items(parts, key = { it.id }) { part ->
+            // Base Parts List
+            items(baseParts, key = { it.id }) { part ->
                 PartItemCard(
                     part = part,
                     onClick = { onPartClick(part.id) },
                     onEditClick = { onEditPartClick(part) },
                     onDeleteClick = { partToDeleteId = part.id }
                 )
+            }
+
+            // Optional Section: "Adicionales" (if pattern.hasExtras == true)
+            if (pattern.hasExtras) {
+                item {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text = "Adicionales",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.tertiary
+                            )
+                            Text(
+                                text = "Accesorios y extras del patrón",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        FilledTonalButton(
+                            onClick = { onAddPartClick(true) },
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Agregar Adicional", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
+
+                if (extraParts.isEmpty()) {
+                    item {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainer
+                        ) {
+                            Text(
+                                text = "No hay adicionales guardados aún. Toca + Agregar Adicional para añadir accesorios.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(16.dp)
+                            )
+                        }
+                    }
+                } else {
+                    items(extraParts, key = { it.id }) { part ->
+                        PartItemCard(
+                            part = part,
+                            onClick = { onPartClick(part.id) },
+                            onEditClick = { onEditPartClick(part) },
+                            onDeleteClick = { partToDeleteId = part.id }
+                        )
+                    }
+                }
             }
 
             item {
@@ -568,7 +662,7 @@ private fun PhotoCard(
             },
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
+            containerColor = MaterialTheme.colorScheme.surfaceContainer
         )
     ) {
         if (!photoUri.isNullOrBlank()) {
@@ -630,13 +724,20 @@ fun PartItemCard(
     onEditClick: () -> Unit,
     onDeleteClick: () -> Unit
 ) {
+    val isExtra = part.isExtra
+    val badgeBgColor = if (isExtra) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary
+    val badgeTextColor = if (isExtra) MaterialTheme.colorScheme.onTertiary else MaterialTheme.colorScheme.onPrimary
+    val badgeLabel = if (isExtra && !part.title.startsWith("A")) "A${part.orderIndex + 1}" else (part.orderIndex + 1).toString()
+
+    var showMenu by remember { mutableStateOf(false) }
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onClick() },
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
+            containerColor = MaterialTheme.colorScheme.surfaceContainer
         )
     ) {
         Row(
@@ -647,14 +748,14 @@ fun PartItemCard(
         ) {
             Surface(
                 shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.primary,
+                color = badgeBgColor,
                 modifier = Modifier.size(40.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Text(
-                        text = (part.orderIndex + 1).toString(),
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onPrimary
+                        text = badgeLabel,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = badgeTextColor
                     )
                 }
             }
@@ -665,7 +766,7 @@ fun PartItemCard(
                 Text(
                     text = part.title,
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -676,7 +777,7 @@ fun PartItemCard(
                     Text(
                         text = part.baseNote,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.7f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -687,35 +788,49 @@ fun PartItemCard(
                 Text(
                     text = "Progreso: Vuelta ${part.currentRoundIndex + 1} (sub-vuelta ${part.currentSubRound})",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
+                    color = if (isExtra) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary
                 )
             }
 
-            IconButton(onClick = onEditClick) {
-                Icon(
-                    imageVector = Icons.Default.Edit,
-                    contentDescription = "Editar parte",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
+            // 3-Dots Overflow Menu
+            Box {
+                IconButton(onClick = { showMenu = true }) {
+                    Icon(
+                        imageVector = Icons.Default.MoreVert,
+                        contentDescription = "Opciones",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
 
-            IconButton(onClick = onDeleteClick) {
-                Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = "Eliminar parte",
-                    tint = MaterialTheme.colorScheme.error.copy(alpha = 0.8f),
-                    modifier = Modifier.size(20.dp)
-                )
+                DropdownMenu(
+                    expanded = showMenu,
+                    onDismissRequest = { showMenu = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Editar") },
+                        leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                        onClick = {
+                            showMenu = false
+                            onEditClick()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Eliminar", color = MaterialTheme.colorScheme.error) },
+                        leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                        onClick = {
+                            showMenu = false
+                            onDeleteClick()
+                        }
+                    )
+                }
             }
 
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                 contentDescription = "Abrir contador",
-                tint = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.7f),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                 modifier = Modifier.size(20.dp)
             )
         }
     }
 }
-

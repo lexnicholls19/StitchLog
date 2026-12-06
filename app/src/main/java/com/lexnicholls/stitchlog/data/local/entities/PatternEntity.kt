@@ -13,5 +13,6 @@ data class PatternEntity(
     val youtubeUrl: String? = null,
     val pdfUri: String? = null,
     val notes: String? = null,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val hasExtras: Boolean = false
 )

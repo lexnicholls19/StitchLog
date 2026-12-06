@@ -26,5 +26,6 @@ data class PatternPartEntity(
     val baseNote: String? = null,
     val footerNote: String? = null,
     val currentRoundIndex: Int = 0,
-    val currentSubRound: Int = 1
+    val currentSubRound: Int = 1,
+    val isExtra: Boolean = false
 )

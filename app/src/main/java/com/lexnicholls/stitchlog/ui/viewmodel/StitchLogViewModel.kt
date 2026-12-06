@@ -5,8 +5,11 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.lexnicholls.stitchlog.data.StitchLogRepository
 import com.lexnicholls.stitchlog.data.local.StitchLogDatabase
+import com.lexnicholls.stitchlog.data.local.entities.IdeaEntity
 import com.lexnicholls.stitchlog.data.local.entities.PatternEntity
 import com.lexnicholls.stitchlog.data.local.entities.PatternPartEntity
+import com.lexnicholls.stitchlog.data.local.entities.ReferenceEntity
+import com.lexnicholls.stitchlog.data.local.entities.UtilityEntity
 import com.lexnicholls.stitchlog.data.local.relations.PartWithRounds
 import com.lexnicholls.stitchlog.data.local.relations.PatternWithParts
 import kotlinx.coroutines.flow.SharingStarted
@@ -19,15 +22,37 @@ class StitchLogViewModel(application: Application) : AndroidViewModel(applicatio
     private val repository: StitchLogRepository
 
     val allPatterns: StateFlow<List<PatternWithParts>>
+    val allUtilities: StateFlow<List<UtilityEntity>>
+    val allReferences: StateFlow<List<ReferenceEntity>>
+    val allIdeas: StateFlow<List<IdeaEntity>>
 
     private val patternCache = mutableMapOf<Long, StateFlow<PatternWithParts?>>()
     private val partCache = mutableMapOf<Long, StateFlow<PartWithRounds?>>()
+    private val utilityCache = mutableMapOf<Long, StateFlow<UtilityEntity?>>()
 
     init {
         val dao = StitchLogDatabase.getDatabase(application).stitchLogDao()
         repository = StitchLogRepository(dao)
 
         allPatterns = repository.allPatterns.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
+
+        allUtilities = repository.allUtilities.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
+
+        allReferences = repository.allReferences.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
+
+        allIdeas = repository.allIdeas.stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = emptyList()
@@ -59,9 +84,110 @@ class StitchLogViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun createPattern(name: String, youtubeUrl: String?) {
+    fun getUtility(utilityId: Long): StateFlow<UtilityEntity?> {
+        return utilityCache.getOrPut(utilityId) {
+            repository.getUtility(utilityId).stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5000),
+                initialValue = null
+            )
+        }
+    }
+
+    fun createPattern(name: String, youtubeUrl: String?, hasExtras: Boolean = false) {
         viewModelScope.launch {
-            repository.createPattern(name, youtubeUrl)
+            repository.createPattern(name, youtubeUrl, hasExtras)
+        }
+    }
+
+    suspend fun createPatternWithDetails(
+        name: String,
+        youtubeUrl: String?,
+        notes: String?,
+        referencePhotoUri: String?,
+        hasExtras: Boolean
+    ): Long {
+        return repository.createPatternWithDetails(
+            name = name,
+            youtubeUrl = youtubeUrl,
+            notes = notes,
+            referencePhotoUri = referencePhotoUri,
+            hasExtras = hasExtras
+        )
+    }
+
+    suspend fun insertUtility(utility: UtilityEntity): Long {
+        return repository.insertUtility(utility)
+    }
+
+    fun updateUtility(utility: UtilityEntity) {
+        viewModelScope.launch {
+            repository.updateUtility(utility)
+        }
+    }
+
+    fun deleteUtility(utility: UtilityEntity) {
+        viewModelScope.launch {
+            repository.deleteUtility(utility)
+        }
+    }
+
+    // References
+    fun insertReference(name: String, url: String, notes: String?) {
+        viewModelScope.launch {
+            val urlLower = url.lowercase()
+            val platform = when {
+                urlLower.contains("youtube.com") || urlLower.contains("youtu.be") -> "YOUTUBE"
+                urlLower.contains("instagram.com") || urlLower.contains("instagr.am") -> "INSTAGRAM"
+                else -> "OTHER"
+            }
+            repository.insertReference(
+                ReferenceEntity(
+                    name = name,
+                    url = url,
+                    platform = platform,
+                    notes = notes?.takeIf { it.isNotBlank() }
+                )
+            )
+        }
+    }
+
+    fun updateReference(reference: ReferenceEntity) {
+        viewModelScope.launch {
+            repository.updateReference(reference)
+        }
+    }
+
+    fun deleteReference(referenceId: Long) {
+        viewModelScope.launch {
+            repository.deleteReference(referenceId)
+        }
+    }
+
+    // Ideas
+    fun insertIdea(title: String, imagePath: String?, sourceUrl: String?, isPaid: Boolean, notes: String?) {
+        viewModelScope.launch {
+            repository.insertIdea(
+                IdeaEntity(
+                    title = title,
+                    imagePath = imagePath,
+                    sourceUrl = sourceUrl?.takeIf { it.isNotBlank() },
+                    isPaid = isPaid,
+                    notes = notes?.takeIf { it.isNotBlank() }
+                )
+            )
+        }
+    }
+
+    fun updateIdea(idea: IdeaEntity) {
+        viewModelScope.launch {
+            repository.updateIdea(idea)
+        }
+    }
+
+    fun deleteIdea(idea: IdeaEntity) {
+        viewModelScope.launch {
+            repository.deleteIdea(idea)
         }
     }
 
@@ -89,7 +215,8 @@ class StitchLogViewModel(application: Application) : AndroidViewModel(applicatio
         title: String,
         baseNote: String?,
         footerNote: String?,
-        rawRoundsText: String
+        rawRoundsText: String,
+        isExtra: Boolean = false
     ) {
         viewModelScope.launch {
             repository.createPartForPattern(
@@ -98,7 +225,8 @@ class StitchLogViewModel(application: Application) : AndroidViewModel(applicatio
                 title = title,
                 baseNote = baseNote,
                 footerNote = footerNote,
-                rawRoundsText = rawRoundsText
+                rawRoundsText = rawRoundsText,
+                isExtra = isExtra
             )
         }
     }

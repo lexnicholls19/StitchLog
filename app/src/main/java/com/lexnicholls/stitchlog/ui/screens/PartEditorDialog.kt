@@ -2,7 +2,10 @@ package com.lexnicholls.stitchlog.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -10,6 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -18,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -30,14 +35,18 @@ fun PartEditorDialog(
     initialPart: PatternPartEntity? = null,
     initialRounds: List<PatternRoundEntity> = emptyList(),
     defaultOrderIndex: Int = 0,
+    defaultIsExtra: Boolean = false,
+    showExtraToggle: Boolean = true,
     onDismiss: () -> Unit,
-    onSave: (title: String, baseNote: String?, footerNote: String?, rawRoundsText: String) -> Unit
+    onSave: (title: String, baseNote: String?, footerNote: String?, rawRoundsText: String, isExtra: Boolean) -> Unit
 ) {
     val isEditing = initialPart != null
 
-    var title by remember { mutableStateOf(initialPart?.title ?: "P${defaultOrderIndex + 1}: Nueva Parte") }
+    val defaultTitlePrefix = if (defaultIsExtra) "A${defaultOrderIndex + 1}" else "P${defaultOrderIndex + 1}"
+    var title by remember { mutableStateOf(initialPart?.title ?: "$defaultTitlePrefix: ${if (defaultIsExtra) "Adicional" else "Nueva Parte"}") }
     var baseNote by remember { mutableStateOf(initialPart?.baseNote ?: "") }
     var footerNote by remember { mutableStateOf(initialPart?.footerNote ?: "") }
+    var isExtra by remember { mutableStateOf(initialPart?.isExtra ?: defaultIsExtra) }
     var rawRoundsText by remember {
         mutableStateOf(
             if (initialRounds.isNotEmpty()) {
@@ -67,7 +76,7 @@ fun PartEditorDialog(
         shape = RoundedCornerShape(16.dp),
         title = {
             Text(
-                text = if (isEditing) "Editar Parte" else "Agregar Parte",
+                text = if (isEditing) "Editar Parte" else if (isExtra) "Agregar Adicional" else "Agregar Parte",
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
             )
         },
@@ -84,7 +93,7 @@ fun PartEditorDialog(
                         title = it
                         if (it.isNotBlank()) isTitleError = false
                     },
-                    label = { Text("Título de la parte (ej. P1: Cuerpo)") },
+                    label = { Text("Título (ej. ${if (isExtra) "A1: Sombrerito" else "P1: Cuerpo"})") },
                     isError = isTitleError,
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -112,6 +121,33 @@ fun PartEditorDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                if (showExtraToggle) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Es un adicional",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "Pertenece a la sección de accesorios o extras",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        Switch(
+                            checked = isExtra,
+                            onCheckedChange = { isExtra = it }
+                        )
+                    }
+                }
 
                 Column {
                     OutlinedTextField(
@@ -143,7 +179,8 @@ fun PartEditorDialog(
                             title.trim(),
                             baseNote.trim().takeIf { it.isNotBlank() },
                             footerNote.trim().takeIf { it.isNotBlank() },
-                            rawRoundsText.trim()
+                            rawRoundsText.trim(),
+                            isExtra
                         )
                     }
                 }

@@ -1,7 +1,7 @@
 package com.lexnicholls.stitchlog.ui.screens
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,6 +33,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -50,7 +51,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -147,15 +147,13 @@ fun PartCounterScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             // Header Info Card (Base Note / Footer Note)
             item {
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 8.dp),
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
                     shape = RoundedCornerShape(12.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
@@ -193,14 +191,13 @@ fun PartCounterScreen(
                 }
             }
 
-            // Rounds List
-            itemsIndexed(rounds) { index, round ->
+            // Notebook Flat Rounds List
+            itemsIndexed(rounds, key = { _, round -> round.id }) { index, round ->
                 val isActive = index == currentRoundIndex
                 val isCompleted = index < currentRoundIndex
 
                 RoundRowItem(
                     round = round,
-                    index = index,
                     isActive = isActive,
                     isCompleted = isCompleted,
                     currentSubRound = if (isActive) currentSubRound else 1,
@@ -209,7 +206,7 @@ fun PartCounterScreen(
             }
 
             item {
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(24.dp))
             }
         }
     }
@@ -220,11 +217,12 @@ fun PartCounterScreen(
             initialRounds = rounds,
             defaultOrderIndex = part.orderIndex,
             onDismiss = { showEditPartDialog = false },
-            onSave = { title, baseNote, footerNote, rawRoundsText ->
+            onSave = { title, baseNote, footerNote, rawRoundsText, isExtra ->
                 val updatedPart = part.copy(
                     title = title,
                     baseNote = baseNote,
-                    footerNote = footerNote
+                    footerNote = footerNote,
+                    isExtra = isExtra
                 )
                 onSavePartWithRounds(updatedPart, rawRoundsText)
                 showEditPartDialog = false
@@ -236,72 +234,72 @@ fun PartCounterScreen(
 @Composable
 fun RoundRowItem(
     round: PatternRoundEntity,
-    index: Int,
     isActive: Boolean,
     isCompleted: Boolean,
     currentSubRound: Int,
     onClick: () -> Unit
 ) {
-    val backgroundColor by animateColorAsState(
+    val rowBackgroundColor by animateColorAsState(
         targetValue = when {
-            isActive -> MaterialTheme.colorScheme.primaryContainer
-            isCompleted -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
-            else -> MaterialTheme.colorScheme.surfaceVariant
+            isActive -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+            else -> androidx.compose.ui.graphics.Color.Transparent
         },
-        label = "bgColor"
+        label = "rowBg"
     )
 
-    val border = if (isActive) {
-        BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-    } else {
-        null
-    }
-
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .alpha(if (isCompleted) 0.55f else 1.0f)
-            .clickable { onClick() },
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = backgroundColor),
-        border = border,
-        elevation = CardDefaults.cardElevation(defaultElevation = if (isActive) 6.dp else 1.dp)
-    ) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
+                .background(rowBackgroundColor)
+                .alpha(if (isCompleted) 0.5f else 1.0f)
+                .clickable { onClick() }
+                .padding(vertical = 10.dp, horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // Left turquoise indicator bar if active
+            if (isActive) {
+                Box(
+                    modifier = Modifier
+                        .width(4.dp)
+                        .height(36.dp)
+                        .background(
+                            color = MaterialTheme.colorScheme.primary,
+                            shape = RoundedCornerShape(2.dp)
+                        )
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+            }
+
             // Round Badge / Label
             Surface(
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(6.dp),
                 color = when {
                     isActive -> MaterialTheme.colorScheme.primary
-                    isCompleted -> MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-                    else -> MaterialTheme.colorScheme.secondary
+                    isCompleted -> MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+                    else -> MaterialTheme.colorScheme.surfaceVariant
                 },
-                modifier = Modifier.size(width = 56.dp, height = 40.dp)
+                modifier = Modifier.size(width = 54.dp, height = 32.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     if (isCompleted) {
                         Icon(
                             imageVector = Icons.Default.CheckCircle,
                             contentDescription = "Completada",
-                            tint = Color.White,
-                            modifier = Modifier.size(22.dp)
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            modifier = Modifier.size(18.dp)
                         )
                     } else {
                         Text(
                             text = round.roundLabel,
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            color = Color.White
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = if (isActive) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.width(14.dp))
+            Spacer(modifier = Modifier.width(12.dp))
 
             // Main Details
             Column(modifier = Modifier.weight(1f)) {
@@ -311,8 +309,8 @@ fun RoundRowItem(
                 ) {
                     Text(
                         text = round.instruction,
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
                             textDecoration = if (isCompleted) TextDecoration.LineThrough else TextDecoration.None
                         ),
                         color = MaterialTheme.colorScheme.onSurface
@@ -325,22 +323,22 @@ fun RoundRowItem(
                             Text(
                                 text = "${round.repeatCount}x",
                                 style = MaterialTheme.typography.labelSmall,
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                             )
                         }
                     }
                 }
 
                 if (!round.stitchCount.isNullOrBlank() || !round.note.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(2.dp))
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (!round.stitchCount.isNullOrBlank()) {
                             Text(
                                 text = round.stitchCount,
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.primary
                             )
                         }
@@ -357,21 +355,20 @@ fun RoundRowItem(
 
                 // Sub-round indicator for active multi-repeat rounds
                 if (isActive && round.repeatCount > 1) {
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
-                    ) {
-                        Text(
-                            text = "En progreso: Vuelta $currentSubRound de ${round.repeatCount}",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
-                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Progreso: Vuelta $currentSubRound de ${round.repeatCount}",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.primary
+                    )
                 }
             }
         }
+
+        HorizontalDivider(
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+            thickness = 0.8.dp
+        )
     }
 }
 
